@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net472</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+<ItemGroup><None Update="message.txt" CopyToOutputDirectory="PreserveNewest"/><PackageReference Include="WindowsUpdateKit" Version="0.2.0-preview.1"/></ItemGroup></Project>
+

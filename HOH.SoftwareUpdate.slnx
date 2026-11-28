@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HOH.SoftwareUpdate.Core/HOH.SoftwareUpdate.Core.csproj" />
+    <Project Path="src/HOH.SoftwareUpdate.Launcher/HOH.SoftwareUpdate.Launcher.csproj" />
+    <Project Path="src/HOH.SoftwareUpdate.Maintenance/HOH.SoftwareUpdate.Maintenance.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HOH.SoftwareUpdate.Tests/HOH.SoftwareUpdate.Tests.csproj" />
+  </Folder>
+</Solution>

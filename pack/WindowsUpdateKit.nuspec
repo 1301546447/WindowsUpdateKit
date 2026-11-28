@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package><metadata>
+<id>WindowsUpdateKit</id><version>0.2.0-preview.1</version><authors>1301546447</authors>
+<description>Signed, recoverable file updates for Windows desktop applications.</description>
+<readme>README.md</readme><license type="expression">MIT</license>
+<repository type="git" url="https://github.com/1301546447/WindowsUpdateKit" />
+<dependencies><group targetFramework=".NETFramework4.7.2" /></dependencies>
+</metadata><files>
+<file src="../src/HOH.SoftwareUpdate.Core/bin/Release/net472/HOH.SoftwareUpdate.Core.dll" target="lib/net472"/>
+<file src="../src/HOH.SoftwareUpdate.Launcher/bin/Release/net472/更新启动器.exe" target="tools"/>
+<file src="../src/HOH.SoftwareUpdate.Launcher/bin/Release/net472/更新启动器.exe.config" target="tools"/>
+<file src="../src/HOH.SoftwareUpdate.Core/bin/Release/net472/HOH.SoftwareUpdate.Core.dll" target="tools"/>
+<file src="WindowsUpdateKit.targets" target="build/net472"/>
+<file src="../README.md" target=""/>
+</files></package>
+
+

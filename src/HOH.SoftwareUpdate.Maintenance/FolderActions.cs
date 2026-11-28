@@ -78,7 +78,7 @@ namespace HOH.SoftwareUpdate.Maintenance
                     config.Save(configPath);
                     dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                     dynamic link = shell.CreateShortcut(shortcut.FileName);
-                    link.TargetPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "更新启动器.exe");
+                    link.TargetPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UpdateLauncher.exe");
                     link.Arguments = UpdateStartup.Quote(configPath);
                     link.WorkingDirectory = directory;
                     link.IconLocation = app.FileName + ",0";

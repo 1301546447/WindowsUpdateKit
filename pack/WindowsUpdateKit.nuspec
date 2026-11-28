@@ -7,8 +7,8 @@
 <dependencies><group targetFramework=".NETFramework4.7.2" /></dependencies>
 </metadata><files>
 <file src="../src/HOH.SoftwareUpdate.Core/bin/Release/net472/HOH.SoftwareUpdate.Core.dll" target="lib/net472"/>
-<file src="../src/HOH.SoftwareUpdate.Launcher/bin/Release/net472/更新启动器.exe" target="tools"/>
-<file src="../src/HOH.SoftwareUpdate.Launcher/bin/Release/net472/更新启动器.exe.config" target="tools"/>
+<file src="../src/HOH.SoftwareUpdate.Launcher/bin/Release/net472/UpdateLauncher.exe" target="tools"/>
+<file src="../src/HOH.SoftwareUpdate.Launcher/bin/Release/net472/UpdateLauncher.exe.config" target="tools"/>
 <file src="../src/HOH.SoftwareUpdate.Core/bin/Release/net472/HOH.SoftwareUpdate.Core.dll" target="tools"/>
 <file src="WindowsUpdateKit.targets" target="build/net472"/>
 <file src="../README.md" target=""/>

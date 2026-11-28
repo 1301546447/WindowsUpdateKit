@@ -10,7 +10,7 @@ try {
     dotnet build "$sample/Demo.csproj" -c Release "-p:RestoreAdditionalProjectSources=$project\out" "-p:RestorePackagesPath=$trial\packages" -v:q
     if ($LASTEXITCODE) { throw '示例引用发布组件包失败' }
     $build = "$sample/bin/Release/net472"
-    if (!(Test-Path "$build/SoftwareUpdate/更新启动器.exe")) { throw '组件包缺启动器' }
+    if (!(Test-Path "$build/SoftwareUpdate/UpdateLauncher.exe")) { throw '组件包缺启动器' }
     Expand-Archive "$project/out/WindowsUpdateKit-Windows.zip" "$trial/tools"
     [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$trial/tools/HOH.SoftwareUpdate.Core.dll")) | Out-Null
     $rsa = [System.Security.Cryptography.RSACng]::new(2048)
@@ -47,7 +47,7 @@ try {
         if ($mode -eq 'standalone') {
             $shell = New-Object -ComObject WScript.Shell
             $link = $shell.CreateShortcut("$trial/start.lnk")
-            $link.TargetPath = "$trial/tools/更新启动器.exe"
+            $link.TargetPath = (Get-Item -LiteralPath "$trial/tools/UpdateLauncher.exe").FullName
             $link.Arguments = '"' + $configPath + '" "two words" "" end'
             $link.Save()
             Start-Process "$trial/start.lnk" -WindowStyle Hidden

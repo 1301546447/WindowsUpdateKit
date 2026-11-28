@@ -21,7 +21,7 @@ namespace HOH.SoftwareUpdate.Core.Runtime
                     return false;
                 }
                 if (!File.Exists(configPath)) return false;
-                var launcher = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SoftwareUpdate", "更新启动器.exe");
+                var launcher = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SoftwareUpdate", "UpdateLauncher.exe");
                 var arguments = Environment.GetCommandLineArgs().Skip(1);
                 var command = string.Join(" ", new[] { "--host", host.Id.ToString(), Path.GetFullPath(configPath) }.Concat(arguments).Select(Quote));
                 using (Process.Start(new ProcessStartInfo(launcher, command) { UseShellExecute = false })) { }

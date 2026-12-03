@@ -7,7 +7,7 @@ using HOH.SoftwareUpdate.Core.Security;
 
 namespace HOH.SoftwareUpdate.Core.Database
 {
-    public sealed class UpdateDatabase
+    public sealed partial class UpdateDatabase
     {
         private readonly string _connectionString;
 
@@ -143,10 +143,21 @@ namespace HOH.SoftwareUpdate.Core.Database
             string packagePath,
             Guid requestId)
         {
+            using (var connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+                PublishRelease(connection, null, targetId, expectedReleaseNo, newReleaseNo, description,
+                    manifestBytes, signature, packagePath, requestId);
+            }
+        }
+
+        private static void PublishRelease(SqlConnection connection, SqlTransaction transaction, Guid targetId,
+            long expectedReleaseNo, long newReleaseNo, string description, byte[] manifestBytes,
+            byte[] signature, string packagePath, Guid requestId)
+        {
             if (!File.Exists(packagePath)) throw new FileNotFoundException("更新包不存在。", packagePath);
             var manifestHash = HashUtil.Sha256BytesFromBytes(manifestBytes);
-            using (var connection = new SqlConnection(_connectionString))
-            using (var command = new SqlCommand("dbo.usp_PublishRelease", connection))
+            using (var command = new SqlCommand("dbo.usp_PublishRelease", connection, transaction))
             {
                 command.CommandType = CommandType.StoredProcedure;
                 command.CommandTimeout = 300;
@@ -165,7 +176,6 @@ namespace HOH.SoftwareUpdate.Core.Database
 
                 try
                 {
-                    connection.Open();
                     command.ExecuteNonQuery();
                 }
                 finally

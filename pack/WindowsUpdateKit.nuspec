@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <package><metadata>
-<id>WindowsUpdateKit</id><version>0.2.0-preview.1</version><authors>1301546447</authors>
+<id>WindowsUpdateKit</id><version>0.2.0-preview.2</version><authors>1301546447</authors>
 <description>Signed, recoverable file updates for Windows desktop applications.</description>
 <readme>README.md</readme><license type="expression">MIT</license>
 <repository type="git" url="https://github.com/1301546447/WindowsUpdateKit" />

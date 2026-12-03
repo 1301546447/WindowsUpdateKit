@@ -115,9 +115,33 @@ namespace HOH.SoftwareUpdate.Tests
                     var withdrawn = db.GetCurrentRelease(target.TargetId, includeWithdrawn: true);
                     AssertEqual(1L, withdrawn.ReleaseNo, "维护端可见最后编号");
                     AssertTrue(db.GetTargets(true).Any(t => t.TargetId == target.TargetId), "维护端可选择发布目标");
+                    File.WriteAllText(fileA, "new A");
+                    File.WriteAllText(fileB, "new B");
                     var next = service.PrepareRelease(target, 2, new[] { fileA, fileB }, Path.Combine(root, "release-2.zip"), rsa, null);
                     service.Publish(target.TargetId, withdrawn.ReleaseNo, "republish after withdrawal", next);
                     AssertEqual(2L, db.GetCurrentRelease(target.TargetId).ReleaseNo, "撤回后可发布下一版");
+                    var rows = db.GetFileHistory(target.TargetId);
+                    AssertEqual(4, rows.Length, "按文件保留新旧内容");
+                    var oldA = rows.Single(f => f.Name == "A.dll" && !f.Latest);
+                    var oldB = rows.Single(f => f.Name == "B.dll" && !f.Latest);
+                    AssertThrows(() => db.DeleteFileVersions(target, 2, false, new[] { oldA, rows.First(f => f.Latest) }), "保护当前版");
+                    db.DeleteFileVersions(target, 2, false, new[] { oldA });
+                    AssertEqual(3, db.GetFileHistory(target.TargetId).Length, "只删除所选文件版本");
+                    AssertThrows(() => db.RestoreFileVersions(target, 2, false, new[] { oldA }, rsa), "阻止使用已删除的选择");
+                    using (var other = new RSACryptoServiceProvider(2048))
+                        AssertThrows(() => db.RestoreFileVersions(target, 2, false, new[] { oldB }, other), "阻止错误签名密钥");
+                    db.WithdrawRelease(target.TargetId, 2);
+                    AssertThrows(() => db.RestoreFileVersions(target, 2, false, new[] { oldB }, rsa), "识别并发撤回");
+                    db.RestoreFileVersions(target, 2, true, new[] { oldB }, rsa);
+                    var restored = db.DownloadRelease(target.TargetId, 3, Path.Combine(root, "restored.zip"));
+                    AssertTrue(ManifestSigner.Verify(restored.ManifestBytes, restored.Signature, rsa), "退回包签名");
+                    PackageInspector.VerifyAndExtract(restored.PackagePath, Path.Combine(root,"restored"), ManifestParser.Parse(restored.ManifestBytes));
+                    AssertEqual("new A", File.ReadAllText(Path.Combine(root,"restored","A.dll")), "其他文件保持最新版");
+                    AssertEqual(File.ReadAllText(Path.Combine(root,"extract","B.dll")), File.ReadAllText(Path.Combine(root,"restored","B.dll")), "从裁剪后的历史包退回 B");
+                    AssertThrows(() => db.DeleteFileVersions(target, 2, true, new[] { oldB }), "阻止旧发布号上的操作");
+                    AssertEqual(3, db.GetFileHistory(target.TargetId).Length, "跨发布合并相同文件版本");
+                    db.GrantTargetAccess(System.Security.Principal.WindowsIdentity.GetCurrent().Name, target.TargetId, true, false);
+                    AssertThrows(() => db.GetFileHistory(target.TargetId), "只读目标账号不可管理历史");
                 }
                 Console.WriteLine("[PASS] 数据库集成冒烟测试");
                 return 0;

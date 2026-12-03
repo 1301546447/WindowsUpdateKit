@@ -16,6 +16,9 @@ BEGIN
     RETURN;
 END;
 
+BEGIN TRY
+BEGIN TRANSACTION;
+
 /* ---------- 1. 表结构 ---------- */
 
 IF OBJECT_ID(N'dbo.UpdateTarget', N'U') IS NULL
@@ -56,6 +59,16 @@ BEGIN
         RequestId      uniqueidentifier NULL,
         CONSTRAINT PK_CurrentRelease PRIMARY KEY (TargetId),
         CONSTRAINT FK_CurrentRelease_Target FOREIGN KEY (TargetId) REFERENCES dbo.UpdateTarget(TargetId)
+    );
+END;
+
+IF OBJECT_ID(N'dbo.ArchivedRelease', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ArchivedRelease (
+        TargetId uniqueidentifier NOT NULL, ReleaseNo bigint NOT NULL, PublishUtc datetime2(3) NOT NULL,
+        Status tinyint NOT NULL, Manifest varbinary(max) NOT NULL, Signature varbinary(512) NOT NULL,
+        Package varbinary(max) NOT NULL, Retained nvarchar(max) NULL,
+        PRIMARY KEY (TargetId,ReleaseNo)
     );
 END;
 
@@ -258,6 +271,9 @@ BEGIN
                    Package = @Package,
                    Status = 1,
                    RequestId = @RequestId
+            OUTPUT deleted.TargetId,deleted.ReleaseNo,deleted.PublishUtc,deleted.Status,
+                   deleted.Manifest,deleted.Signature,deleted.Package
+            INTO dbo.ArchivedRelease(TargetId,ReleaseNo,PublishUtc,Status,Manifest,Signature,Package)
              WHERE TargetId = @TargetId AND ReleaseNo = @ExpectedReleaseNo;
 
             IF @@ROWCOUNT <> 1
@@ -456,11 +472,67 @@ END;
 GRANT EXECUTE ON dbo.usp_GetTargetList TO HOHUpdateTerminal;
 GRANT EXECUTE ON dbo.usp_GetTargetList TO HOHUpdatePublisher;
 
+IF OBJECT_ID(N'dbo.usp_ManageFileHistory', N'P') IS NOT NULL DROP PROCEDURE dbo.usp_ManageFileHistory;
+EXEC(N'
+CREATE PROCEDURE dbo.usp_ManageFileHistory
+    @TargetId uniqueidentifier, @Action varchar(10),
+    @ReleaseNo bigint = NULL, @Retained nvarchar(max) = NULL, @Package varbinary(max) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @@TRANCOUNT = 0 OR NOT EXISTS (SELECT 1 FROM dbo.TargetAuthorization
+        WHERE TargetId=@TargetId AND PrincipalName=ORIGINAL_LOGIN() AND CanPublish=1)
+    BEGIN
+        RAISERROR(N''需要该软件的发布权限和活动事务。'',16,1);
+        RETURN;
+    END;
+    DECLARE @Current bigint;
+    SELECT @Current=ReleaseNo FROM dbo.CurrentRelease WITH (UPDLOCK,HOLDLOCK) WHERE TargetId=@TargetId;
+    IF @Action=''list''
+    BEGIN
+        SELECT ReleaseNo, Manifest, Signature, PublishUtc, Status, CAST(1 AS bit) AS Latest, CAST(NULL AS nvarchar(max)) AS Retained
+        FROM dbo.CurrentRelease WHERE TargetId=@TargetId
+        UNION ALL
+        SELECT ReleaseNo, Manifest, Signature, PublishUtc, Status, CAST(0 AS bit), Retained
+        FROM dbo.ArchivedRelease WHERE TargetId=@TargetId ORDER BY ReleaseNo DESC;
+        RETURN;
+    END;
+    IF @Action=''read''
+    BEGIN
+        SELECT Package FROM dbo.CurrentRelease WHERE TargetId=@TargetId AND ReleaseNo=@ReleaseNo
+        UNION ALL SELECT Package FROM dbo.ArchivedRelease WHERE TargetId=@TargetId AND ReleaseNo=@ReleaseNo;
+        RETURN;
+    END;
+    IF @Action<>''prune'' OR @ReleaseNo IS NULL OR @Current IS NULL OR @ReleaseNo>=@Current
+        OR (@Package IS NOT NULL AND (@Retained IS NULL OR DATALENGTH(@Package) NOT BETWEEN 1 AND 33554432))
+    BEGIN
+        RAISERROR(N''只能清理以前发布的文件版本。'',16,1);
+        RETURN;
+    END;
+    IF @Package IS NULL
+        DELETE dbo.ArchivedRelease WHERE TargetId=@TargetId AND ReleaseNo=@ReleaseNo;
+    ELSE
+        UPDATE dbo.ArchivedRelease SET Package=@Package, Retained=@Retained
+        WHERE TargetId=@TargetId AND ReleaseNo=@ReleaseNo;
+    IF @@ROWCOUNT<>1 RAISERROR(N''历史版本已变化，请刷新。'',16,1);
+END;
+');
+GRANT EXECUTE ON dbo.usp_ManageFileHistory TO HOHUpdatePublisher;
+
 /* ---------- 4. 版本记录 ---------- */
 
 IF EXISTS (SELECT 1 FROM dbo.SchemaVersion)
-    UPDATE dbo.SchemaVersion SET Version = 1, UpdatedUtc = SYSUTCDATETIME();
+    UPDATE dbo.SchemaVersion SET Version = 2, UpdatedUtc = SYSUTCDATETIME();
 ELSE
-    INSERT dbo.SchemaVersion(Version) VALUES (1);
+    INSERT dbo.SchemaVersion(Version) VALUES (2);
 
+COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    DECLARE @SetupError nvarchar(2048);
+    SET @SetupError=ERROR_MESSAGE();
+    RAISERROR(N'%s',16,1,@SetupError);
+    RETURN;
+END CATCH;
 PRINT N'更新库初始化完成。请再用数据库管理员账号调用 usp_GrantTargetAccess 为终端和发布账号授权。';

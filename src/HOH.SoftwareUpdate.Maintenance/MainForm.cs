@@ -52,17 +52,21 @@ namespace HOH.SoftwareUpdate.Maintenance
             var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
             var publish = Button("选择文件目录并发布", Publish);
             var withdraw = Button("撤回当前版", Withdraw);
+            var history = Button("已发布文件", () =>
+            {
+                using (var form = new FileHistoryForm(CreateDatabase(), SelectedTarget())) form.ShowDialog(this);
+            });
             var configure = Button("配置本机", ConfigureTerminal);
-            actions.Controls.AddRange(new Control[] { publish, withdraw, configure });
+            actions.Controls.AddRange(new Control[] { publish, history, withdraw, configure });
             AddRow(table, "", actions);
             AddRow(table, "", _status);
             Controls.Add(table);
 
             EventHandler refresh = (sender, args) =>
             {
-                publish.Visible = withdraw.Visible = !_configureTerminal;
+                publish.Visible = history.Visible = withdraw.Visible = !_configureTerminal;
                 configure.Visible = _configureTerminal;
-                publish.Enabled = withdraw.Enabled = configure.Enabled = _targets.SelectedIndex >= 0;
+                publish.Enabled = history.Enabled = withdraw.Enabled = configure.Enabled = _targets.SelectedIndex >= 0;
             };
             _targets.SelectedIndexChanged += refresh;
             EventHandler reset = (sender, args) =>
@@ -111,17 +115,9 @@ namespace HOH.SoftwareUpdate.Maintenance
                 var packagePath = Path.Combine(Path.GetTempPath(), "hoh-update-" + Guid.NewGuid().ToString("N") + ".zip");
                 try
                 {
-                    using (var store = new X509Store(StoreName.My, StoreLocation.CurrentUser))
+                    using (var certificate = SelectPublishCertificate(this))
                     {
-                        store.Open(OpenFlags.ReadOnly);
-                        var candidates = new X509Certificate2Collection(store.Certificates.Cast<X509Certificate2>()
-                            .Where(c => c.HasPrivateKey && c.NotBefore <= DateTime.Now && c.NotAfter >= DateTime.Now)
-                            .ToArray());
-                        if (candidates.Count == 0) throw new InvalidOperationException("当前 Windows 账号没有可用的发布证书。");
-                        var selected = X509Certificate2UI.SelectFromCollection(candidates, "选择发布证书",
-                            "选择终端已信任的发布证书。", X509SelectionFlag.SingleSelection, Handle);
-                        if (selected.Count == 0) return;
-                        using (var certificate = selected[0])
+                        if (certificate == null) return;
                         using (var key = certificate.GetRSAPrivateKey())
                         {
                             if (key == null) throw new InvalidOperationException("发布证书必须包含 RSA 私钥。");
@@ -136,6 +132,20 @@ namespace HOH.SoftwareUpdate.Maintenance
                 {
                     try { File.Delete(packagePath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 }
+            }
+        }
+
+        internal static X509Certificate2 SelectPublishCertificate(Form owner)
+        {
+            using (var store = new X509Store(StoreName.My, StoreLocation.CurrentUser))
+            {
+                store.Open(OpenFlags.ReadOnly);
+                var candidates = new X509Certificate2Collection(store.Certificates.Cast<X509Certificate2>()
+                    .Where(c => c.HasPrivateKey && c.NotBefore <= DateTime.Now && c.NotAfter >= DateTime.Now).ToArray());
+                if (candidates.Count == 0) throw new InvalidOperationException("当前 Windows 账号没有可用的发布证书。");
+                var selected = X509Certificate2UI.SelectFromCollection(candidates, "选择发布证书",
+                    "选择终端已信任的发布证书。", X509SelectionFlag.SingleSelection, owner.Handle);
+                return selected.Count == 0 ? null : selected[0];
             }
         }
 
